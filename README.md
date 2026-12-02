@@ -139,7 +139,14 @@ yourself via `nodeId` (fill replacement) are never deleted.
 
 ### `GET /v1/models`
 
-Lists the advertised model.
+Lists the proxy alias plus every model id Figma's `generate_image` enum currently
+exposes for the linked account. The catalog is re-read from the MCP server at most
+once a minute, so models Figma ships later appear here without a restart.
+
+Model availability is resolved per account by Figma — the Figma app's own model
+picker can offer a newer model than the MCP server exposes to the same account, and
+in that case the proxy cannot use it: `generate_image` rejects the id server-side
+before any credits are spent.
 
 ### Auth / diagnostics
 

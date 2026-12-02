@@ -130,6 +130,9 @@ const FALLBACK_FIGMA_MODELS = [
 
 async function figmaModels(): Promise<string[]> {
   try {
+    // Figma adds model ids to the enum server-side; re-read the catalog when
+    // it's more than a minute old so new models show up without a restart.
+    await figma.refreshToolsIfStale();
     const schema = await figma.toolSchema("generate_image");
     const model = (schema as { inputSchema?: { properties?: Record<string, { enum?: unknown[] }> } } | undefined)
       ?.inputSchema?.properties?.model;

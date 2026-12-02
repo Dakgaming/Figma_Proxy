@@ -32,6 +32,7 @@ export class FigmaMcp {
   private client: Client | null = null;
   private connecting: Promise<Client> | null = null;
   private tools = new Map<string, Tool>();
+  private toolsSyncedAt = 0;
   // Serialize tool calls: one canvas at a time, and generate_image is expensive.
   private queue: Promise<unknown> = Promise.resolve();
 
@@ -64,7 +65,25 @@ export class FigmaMcp {
     const client = await this.ensureConnected();
     const { tools } = await client.listTools();
     this.tools = new Map(tools.map((t) => [t.name, t]));
+    this.toolsSyncedAt = Date.now();
     return tools;
+  }
+
+  /**
+   * Re-reads the tool catalog when the cache is older than `ttlMs`.
+   * Figma ships new model ids into generate_image's enum without warning, so
+   * the catalog is kept fresh rather than frozen at connect time.
+   */
+  async refreshToolsIfStale(ttlMs = 60_000): Promise<void> {
+    if (Date.now() - this.toolsSyncedAt < ttlMs) return;
+    try {
+      await this.listTools();
+    } catch (err) {
+      // Stale schemas are better than a failed request; the caller will surface
+      // real connection errors when it actually calls a tool.
+      console.warn(`[mcp] Could not refresh tools: ${err instanceof Error ? err.message : err}`);
+      this.toolsSyncedAt = Date.now();
+    }
   }
 
   async callTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
